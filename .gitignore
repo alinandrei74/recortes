@@ -1,0 +1,41 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Archivos multimedia (NO SUBIR - muy pesados)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.mp3
+*.wav
+*.flac
+*.aac
+*.m4a
+*.webm
+
+# Carpetas pesadas (NO SUBIR)
+input/
+output-clips/
+output-shorts/
+temp/
+assets/
+transcripts/
+
+# Tests temporales
+test*_response.txt
+
+# Config (puede tener API keys)
+config/*.json
+config/*.yaml
+!config/example.json
+
+# IDE
+.vscode/
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db

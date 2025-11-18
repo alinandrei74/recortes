@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aprobación de Clips - Podcast</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f0f0f;
+            color: #ffffff;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 30px 0;
+            border-bottom: 2px solid #333;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #aaa;
+            font-size: 1.1em;
+        }
+        
+        .section {
+            margin-bottom: 60px;
+        }
+        
+        .section-title {
+            font-size: 2em;
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #555;
+        }
+        
+        .clips-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 30px;
+        }
+        
+        .clip-card {
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        
+        .clip-card:hover {
+            border-color: #ff0000;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(255, 0, 0, 0.3);
+        }
+        
+        .clip-card.selected {
+            border-color: #00ff00;
+            background: #1a2a1a;
+        }
+        
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%;
+            background: #000;
+        }
+        
+        .video-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .clip-info {
+            padding: 20px;
+        }
+        
+        .clip-title {
+            font-size: 1.3em;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        
+        .clip-description {
+            color: #aaa;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        
+        .clip-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .meta-tag {
+            background: #333;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        
+        .meta-tag.categoria {
+            background: #ff0000;
+        }
+        
+        .edit-fields {
+            margin-top: 15px;
+        }
+        
+        .edit-fields input,
+        .edit-fields textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #fff;
+            font-family: inherit;
+        }
+        
+        .edit-fields textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #2a2a2a;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .checkbox-container input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        
+        .checkbox-container label {
+            font-size: 1.1em;
+            cursor: pointer;
+        }
+        
+        .actions {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #1a1a1a;
+            border-top: 2px solid #333;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            z-index: 1000;
+        }
+        
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #00ff00;
+            color: #000;
+        }
+        
+        .btn-primary:hover {
+            background: #00cc00;
+            transform: scale(1.05);
+        }
+        
+        .btn-secondary {
+            background: #ff0000;
+            color: #fff;
+        }
+        
+        .btn-secondary:hover {
+            background: #cc0000;
+            transform: scale(1.05);
+        }
+        
+        .selected-count {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #ff0000;
+            padding: 15px 25px;
+            border-radius: 50px;
+            font-size: 1.2em;
+            font-weight: bold;
+            z-index: 999;
+            box-shadow: 0 5px 20px rgba(255, 0, 0, 0.5);
+        }
+        
+        .notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #00ff00;
+            color: #000;
+            padding: 30px 60px;
+            border-radius: 12px;
+            font-size: 1.5em;
+            font-weight: bold;
+            display: none;
+            z-index: 9999;
+            box-shadow: 0 10px 40px rgba(0, 255, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎬 Aprobación de Clips</h1>
+        <p>Revisa, edita y selecciona los clips para subir a YouTube</p>
+    </div>
+
+    <div class="selected-count" id="selectedCount">
+        Seleccionados: 0
+    </div>
+
+    <div class="notification" id="notification">
+        ✅ Clips guardados correctamente
+    </div>
+
+    <!-- CLIPS LARGOS -->
+    <div class="section">
+        <h2 class="section-title">📹 Clips Largos ({{ data.clips_largos|length }})</h2>
+        <div class="clips-grid">
+            {% for clip in data.clips_largos %}
+            <div class="clip-card" data-type="clips_largos" data-index="{{ loop.index0 }}">
+                <div class="video-container">
+                    <video controls>
+                        <source src="/video/clips/{{ clip.filename }}" type="video/mp4">
+                    </video>
+                </div>
+                <div class="clip-info">
+                    <div class="clip-title">{{ clip.titulo }}</div>
+                    <div class="clip-description">{{ clip.descripcion }}</div>
+                    <div class="clip-meta">
+                        <span class="meta-tag">⏱️ {{ clip.start_time }} - {{ clip.end_time }}</span>
+                        <span class="meta-tag categoria">{{ clip.categoria }}</span>
+                    </div>
+                    <div class="edit-fields">
+                        <input type="text" class="edit-title" value="{{ clip.titulo }}" placeholder="Título">
+                        <textarea class="edit-description" placeholder="Descripción">{{ clip.descripcion }}</textarea>
+                        <input type="text" class="edit-tags" placeholder="Tags (separados por comas)">
+                    </div>
+                    <div class="checkbox-container">
+                        <input type="checkbox" id="clip_largo_{{ loop.index0 }}" class="clip-checkbox">
+                        <label for="clip_largo_{{ loop.index0 }}">✅ Subir a YouTube</label>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- SHORTS -->
+    <div class="section">
+        <h2 class="section-title">📱 Shorts ({{ data.shorts|length }})</h2>
+        <div class="clips-grid">
+            {% for short in data.shorts %}
+            <div class="clip-card" data-type="shorts" data-index="{{ loop.index0 }}">
+                <div class="video-container">
+                    <video controls>
+                        <source src="/video/shorts/{{ short.filename }}" type="video/mp4">
+                    </video>
+                </div>
+                <div class="clip-info">
+                    <div class="clip-title">{{ short.titulo }}</div>
+                    <div class="clip-description">{{ short.descripcion }}</div>
+                    <div class="clip-meta">
+                        <span class="meta-tag">⏱️ {{ short.start_time }} - {{ short.end_time }}</span>
+                        <span class="meta-tag categoria">{{ short.categoria }}</span>
+                    </div>
+                    <div class="edit-fields">
+                        <input type="text" class="edit-title" value="{{ short.titulo }}" placeholder="Título">
+                        <textarea class="edit-description" placeholder="Descripción">{{ short.descripcion }}</textarea>
+                        <input type="text" class="edit-tags" placeholder="Tags (separados por comas)">
+                    </div>
+                    <div class="checkbox-container">
+                        <input type="checkbox" id="short_{{ loop.index0 }}" class="clip-checkbox">
+                        <label for="short_{{ loop.index0 }}">✅ Subir a YouTube</label>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn btn-secondary" onclick="selectAll()">Seleccionar todos</button>
+        <button class="btn btn-primary" onclick="approveSelected()">Aprobar seleccionados</button>
+    </div>
+
+    <script>
+        function updateSelectedCount() {
+            const count = document.querySelectorAll('.clip-checkbox:checked').length;
+            document.getElementById('selectedCount').textContent = `Seleccionados: ${count}`;
+        }
+
+        document.querySelectorAll('.clip-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const card = this.closest('.clip-card');
+                if (this.checked) {
+                    card.classList.add('selected');
+                } else {
+                    card.classList.remove('selected');
+                }
+                updateSelectedCount();
+            });
+        });
+
+        function selectAll() {
+            document.querySelectorAll('.clip-checkbox').forEach(checkbox => {
+                checkbox.checked = true;
+                checkbox.closest('.clip-card').classList.add('selected');
+            });
+            updateSelectedCount();
+        }
+
+        function approveSelected() {
+            const selected = [];
+            
+            document.querySelectorAll('.clip-card').forEach(card => {
+                const checkbox = card.querySelector('.clip-checkbox');
+                if (checkbox.checked) {
+                    const type = card.dataset.type;
+                    const index = parseInt(card.dataset.index);
+                    const titulo = card.querySelector('.edit-title').value;
+                    const descripcion = card.querySelector('.edit-description').value;
+                    const tags = card.querySelector('.edit-tags').value;
+                    
+                    // Primero actualizar metadata
+                    fetch('/update_metadata', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            type: type,
+                            index: index,
+                            titulo: titulo,
+                            descripcion: descripcion,
+                            tags: tags
+                        })
+                    });
+                    
+                    selected.push({type: type, index: index});
+                }
+            });
+
+            if (selected.length === 0) {
+                alert('⚠️ No has seleccionado ningún clip');
+                return;
+            }
+
+            // Aprobar seleccionados
+            fetch('/approve_clips', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({selected: selected})
+            })
+            .then(response => response.json())
+            .then(data => {
+                const notification = document.getElementById('notification');
+                notification.textContent = `✅ ${data.message}`;
+                notification.style.display = 'block';
+                
+                setTimeout(() => {
+                    notification.style.display = 'none';
+                }, 3000);
+            });
+        }
+    </script>
+</body>
+</html>
