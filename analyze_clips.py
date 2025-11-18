@@ -3,21 +3,33 @@ import sys
 import os
 import requests
 from datetime import timedelta
+from dotenv import load_dotenv
+
+# Cargar variables de entorno
+load_dotenv()
 
 def seconds_to_timestamp(seconds):
     """Convierte segundos a formato HH:MM:SS"""
     return str(timedelta(seconds=int(seconds)))
 
-def analyze_with_deepseek(transcript_path, config_path="config/settings.json"):
+def analyze_with_deepseek(transcript_path):
     """Analiza transcripción con DeepSeek para identificar clips virales"""
-    
+
     print(f"🤖 Analizando transcripción con DeepSeek...")
-    
-    # Cargar configuración
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = json.load(f)
-    
-    api_key = config["deepseek_api_key"]
+
+    # Cargar configuración desde variables de entorno
+    api_key = os.getenv("DEEPSEEK_API_KEY")
+    if not api_key:
+        print("❌ Error: DEEPSEEK_API_KEY no configurado en .env")
+        print("💡 Obtén tu API key en: https://platform.deepseek.com/api_keys")
+        sys.exit(1)
+
+    # Cargar configuración de clips
+    clips_largos_min = int(os.getenv("CLIPS_LARGOS_MIN", "2"))
+    clips_largos_max = int(os.getenv("CLIPS_LARGOS_MAX", "5"))
+    shorts_min = int(os.getenv("SHORTS_MIN", "3"))
+    shorts_max = int(os.getenv("SHORTS_MAX", "10"))
+    temperature = float(os.getenv("DEEPSEEK_TEMPERATURE", "0.7"))
     
     # Cargar transcripción
     with open(transcript_path, 'r', encoding='utf-8') as f:
@@ -57,8 +69,8 @@ INSTRUCCIONES:
 5. Proporciona los timestamps exactos (formato HH:MM:SS)
 
 REQUISITOS:
-- Clips largos: mínimo {config['clips_per_episode']['clips_largos_min']}, máximo {config['clips_per_episode']['clips_largos_max']}
-- Shorts: mínimo {config['clips_per_episode']['shorts_min']}, máximo {config['clips_per_episode']['shorts_max']}
+- Clips largos: mínimo {clips_largos_min}, máximo {clips_largos_max}
+- Shorts: mínimo {shorts_min}, máximo {shorts_max}
 - Los clips NO deben solaparse en tiempo
 - Prioriza calidad sobre cantidad
 
@@ -100,20 +112,31 @@ RESPONDE SOLO CON EL JSON, SIN TEXTO ADICIONAL."""
             {"role": "system", "content": "Eres un experto en contenido viral. Respondes solo en formato JSON válido."},
             {"role": "user", "content": prompt}
         ],
-        "temperature": 0.7,
+        "temperature": temperature,
         "max_tokens": 4000
     }
+
+    timeout = int(os.getenv("API_TIMEOUT", "60"))
     
     print("   Enviando transcripción a DeepSeek...")
-    response = requests.post(
-        "https://api.deepseek.com/v1/chat/completions",
-        headers=headers,
-        json=data
-    )
-    
-    if response.status_code != 200:
-        print(f"❌ Error en API: {response.status_code}")
-        print(response.text)
+    try:
+        response = requests.post(
+            "https://api.deepseek.com/v1/chat/completions",
+            headers=headers,
+            json=data,
+            timeout=timeout
+        )
+
+        if response.status_code != 200:
+            print(f"❌ Error en API: {response.status_code}")
+            print(response.text)
+            sys.exit(1)
+    except requests.exceptions.Timeout:
+        print(f"❌ Error: Timeout después de {timeout} segundos")
+        print("💡 Intenta aumentar API_TIMEOUT en .env")
+        sys.exit(1)
+    except requests.exceptions.RequestException as e:
+        print(f"❌ Error de conexión: {e}")
         sys.exit(1)
     
     result = response.json()

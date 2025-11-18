@@ -4,21 +4,28 @@ import json
 import os
 import torch
 from tqdm import tqdm
+from dotenv import load_dotenv
+
+# Cargar variables de entorno
+load_dotenv()
 
 def transcribe_video(video_path, output_json_path, language="en"):
     """Transcribe video con WhisperX incluyendo diarización"""
     
     print(f"🎤 Transcribiendo: {video_path}")
     
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    compute_type = "float16" if device == "cuda" else "int8"
-    
+    # Configuración desde variables de entorno
+    device = os.getenv("WHISPER_DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
+    compute_type = os.getenv("WHISPER_COMPUTE_TYPE") or ("float16" if device == "cuda" else "int8")
+    model_name = os.getenv("WHISPER_MODEL", "medium")
+
     print(f"   Dispositivo: {device} ({compute_type})")
+    print(f"   Modelo: {model_name}")
     print(f"   Idioma: {language}")
-    
+
     # 1. Cargar modelo de Whisper
     print("\n[1/4] Cargando modelo Whisper...")
-    model = whisperx.load_model("medium", device, compute_type=compute_type, language=language)
+    model = whisperx.load_model(model_name, device, compute_type=compute_type, language=language)
     
     # 2. Transcribir
     print("[2/4] Transcribiendo audio (esto tarda varios minutos)...")
@@ -43,20 +50,26 @@ def transcribe_video(video_path, output_json_path, language="en"):
     
     # 4. Diarización (identificar speakers)
     print("[4/4] Identificando speakers (quién habla)...")
-    try:
-        diarize_model = whisperx.DiarizationPipeline(use_auth_token="huggingface_token", device=device)
-        diarize_segments = diarize_model(audio)
-        result = whisperx.assign_word_speakers(diarize_segments, result)
-        
-        # Contar speakers
-        speakers = set()
-        for seg in result["segments"]:
-            if "speaker" in seg:
-                speakers.add(seg["speaker"])
-        
-        print(f"   ✅ Diarización completada: {len(speakers)} speakers detectados")
-    except Exception as e:
-        print(f"   ⚠️  Diarización falló (continuando sin identificar speakers): {e}")
+    hf_token = os.getenv("HUGGINGFACE_TOKEN")
+
+    if not hf_token:
+        print(f"   ⚠️  HUGGINGFACE_TOKEN no configurado en .env - saltando diarización")
+        print(f"   💡 Para habilitar: obtén token en https://huggingface.co/settings/tokens")
+    else:
+        try:
+            diarize_model = whisperx.DiarizationPipeline(use_auth_token=hf_token, device=device)
+            diarize_segments = diarize_model(audio)
+            result = whisperx.assign_word_speakers(diarize_segments, result)
+
+            # Contar speakers
+            speakers = set()
+            for seg in result["segments"]:
+                if "speaker" in seg:
+                    speakers.add(seg["speaker"])
+
+            print(f"   ✅ Diarización completada: {len(speakers)} speakers detectados")
+        except Exception as e:
+            print(f"   ⚠️  Diarización falló (continuando sin identificar speakers): {e}")
     
     # 5. Guardar resultado
     with open(output_json_path, 'w', encoding='utf-8') as f:

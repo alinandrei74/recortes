@@ -13,7 +13,8 @@ if not exist "%VIDEO_PATH%" (
     exit /b
 )
 
-cd /d C:\Users\Alin\Desktop\clipping
+REM Cambiar al directorio del script (portable)
+cd /d "%~dp0"
 
 echo.
 echo [1/7] Normalizando audio...

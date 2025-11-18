@@ -27,10 +27,18 @@ transcripts/
 # Tests temporales
 test*_response.txt
 
+# Variables de entorno y credenciales (CRÍTICO - NO SUBIR)
+.env
+.env.local
+.env.*.local
+
 # Config (puede tener API keys)
 config/*.json
 config/*.yaml
+config/*.pickle
+config/token.pickle
 !config/example.json
+!config/settings.example.json
 
 # IDE
 .vscode/

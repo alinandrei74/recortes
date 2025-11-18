@@ -3,6 +3,11 @@ import sys
 import os
 import subprocess
 from datetime import datetime
+from dotenv import load_dotenv
+from pathlib import Path
+
+# Cargar variables de entorno
+load_dotenv()
 
 def timestamp_to_seconds(timestamp):
     """Convierte HH:MM:SS a segundos"""
@@ -16,15 +21,15 @@ def timestamp_to_seconds(timestamp):
     else:
         return int(parts[0])
 
-def generate_clip(video_path, start_time, end_time, output_path, logo_path, quality="preview"):
-    """Genera un clip largo con logo"""
-    
+def generate_clip(video_path, start_time, end_time, output_path, logo_path=None, quality="preview"):
+    """Genera un clip largo con o sin logo"""
+
     start_sec = timestamp_to_seconds(start_time)
     end_sec = timestamp_to_seconds(end_time)
     duration = end_sec - start_sec
-    
+
     print(f"   ✂️  Cortando: {start_time} - {end_time} ({duration}s)")
-    
+
     # Configuración de calidad
     if quality == "preview":
         crf = "28"
@@ -32,44 +37,70 @@ def generate_clip(video_path, start_time, end_time, output_path, logo_path, qual
     else:  # final
         crf = "23"
         scale = "scale=1920:1080"
-    
-    # Comando FFmpeg
-    cmd = [
-        'ffmpeg',
-        '-ss', str(start_sec),
-        '-i', video_path,
-        '-t', str(duration),
-        '-i', logo_path,
-        '-filter_complex',
-        f"[0:v]{scale}[scaled];[scaled][1:v]overlay=W-w-20:H-h-20",
-        '-c:v', 'libx264',
-        '-crf', crf,
-        '-preset', 'medium',
-        '-c:a', 'aac',
-        '-b:a', '192k',
-        '-y',
-        output_path
-    ]
-    
-    subprocess.run(cmd, check=True, capture_output=True)
-    print(f"   ✅ Clip generado: {output_path}")
 
-def generate_all_clips(video_path, clips_json_path, config_path="config/settings.json"):
+    # Comando FFmpeg (con o sin logo)
+    if logo_path and os.path.exists(logo_path):
+        cmd = [
+            'ffmpeg',
+            '-ss', str(start_sec),
+            '-i', video_path,
+            '-t', str(duration),
+            '-i', logo_path,
+            '-filter_complex',
+            f"[0:v]{scale}[scaled];[scaled][1:v]overlay=W-w-20:H-h-20",
+            '-c:v', 'libx264',
+            '-crf', crf,
+            '-preset', 'medium',
+            '-c:a', 'aac',
+            '-b:a', '192k',
+            '-y',
+            output_path
+        ]
+    else:
+        # Sin logo
+        cmd = [
+            'ffmpeg',
+            '-ss', str(start_sec),
+            '-i', video_path,
+            '-t', str(duration),
+            '-vf', scale,
+            '-c:v', 'libx264',
+            '-crf', crf,
+            '-preset', 'medium',
+            '-c:a', 'aac',
+            '-b:a', '192k',
+            '-y',
+            output_path
+        ]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        print(f"   ✅ Clip generado: {output_path}")
+    except subprocess.CalledProcessError as e:
+        print(f"   ❌ Error generando clip: {e}")
+        if e.stderr:
+            print(f"   FFmpeg error: {e.stderr}")
+        raise
+
+def generate_all_clips(video_path, clips_json_path):
     """Genera todos los clips largos"""
-    
+
     print(f"🎬 Generando clips largos...")
-    
-    # Cargar configuración
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = json.load(f)
-    
+
+    # Cargar configuración desde variables de entorno
+    logo_path = os.getenv("LOGO_PATH", "assets/logos/logo.png")
+    quality = os.getenv("VIDEO_QUALITY", "preview")
+    output_dir = os.getenv("OUTPUT_CLIPS_DIR", "output-clips")
+
+    # Verificar que el logo existe
+    if not os.path.exists(logo_path):
+        print(f"⚠️  Warning: Logo no encontrado en {logo_path}")
+        print(f"💡 Los clips se generarán sin logo")
+        logo_path = None
+
     # Cargar clips sugeridos
     with open(clips_json_path, 'r', encoding='utf-8') as f:
         clips_data = json.load(f)
-    
-    logo_path = config["logo_path"]
-    quality = config["video_quality"]
-    output_dir = "output-clips"
     
     os.makedirs(output_dir, exist_ok=True)
     

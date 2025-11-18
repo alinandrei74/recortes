@@ -1,0 +1,57 @@
+# ========================================
+# PODCAST CLIPPER - DEPENDENCIAS PYTHON
+# ========================================
+
+# Core ML & Audio Processing
+openai-whisper==20231117
+whisperx==3.1.1
+torch==2.1.0
+torchaudio==2.1.0
+torchvision==0.16.0
+
+# API & HTTP
+requests==2.31.0
+httpx==0.25.2
+
+# Environment Variables
+python-dotenv==1.0.0
+
+# Web Interface
+flask==3.0.0
+flask-cors==4.0.0
+
+# Progress Bars
+tqdm==4.66.1
+
+# YouTube Upload
+google-auth==2.25.2
+google-auth-oauthlib==1.2.0
+google-auth-httplib2==0.2.0
+google-api-python-client==2.108.0
+
+# Audio Processing
+pydub==0.25.1
+
+# JSON & Data Processing
+jsonschema==4.20.0
+
+# File handling
+pathlib2==2.3.7
+
+# ========================================
+# NOTAS DE INSTALACIÓN
+# ========================================
+
+# Para GPU (NVIDIA con CUDA):
+# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+
+# Para CPU only (sin GPU):
+# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+# Para instalar todo:
+# pip install -r requirements.txt
+
+# IMPORTANTE: FFmpeg debe estar instalado en el sistema
+# Windows: choco install ffmpeg
+# Linux: sudo apt-get install ffmpeg
+# Mac: brew install ffmpeg

@@ -4,6 +4,10 @@ import os
 import subprocess
 import random
 from datetime import datetime
+from dotenv import load_dotenv
+
+# Cargar variables de entorno
+load_dotenv()
 
 def timestamp_to_seconds(timestamp):
     """Convierte HH:MM:SS a segundos"""
@@ -17,9 +21,10 @@ def timestamp_to_seconds(timestamp):
     else:
         return int(parts[0])
 
-def select_music(categoria, music_base_path="assets/music"):
+def select_music(categoria):
     """Selecciona música aleatoria de una categoría"""
-    
+
+    music_base_path = os.getenv("MUSIC_BASE_PATH", "assets/music")
     music_dir = os.path.join(music_base_path, categoria.lower())
     
     if not os.path.exists(music_dir):
@@ -143,30 +148,57 @@ def generate_short(video_path, transcript_path, start_time, end_time, output_pat
     # Comando FFmpeg complejo
     temp_video = output_path.replace('.mp4', '_temp.mp4')
     
-    # Paso 1: Cortar, crop, añadir subtítulos y logo
-    cmd1 = [
-        'ffmpeg',
-        '-ss', str(start_sec),
-        '-i', video_path,
-        '-i', logo_path,
-        '-t', str(duration),
-        '-filter_complex',
-        f"[0:v]{crop_filter},scale={resolution}[cropped];"
-        f"[cropped]subtitles={srt_file}:force_style='{subtitle_style}'[subbed];"
-        f"[subbed][1:v]overlay=W-w-20:H-h-20[final]",
-        '-map', '[final]',
-        '-map', '0:a',
-        '-c:v', 'libx264',
-        '-crf', crf,
-        '-preset', 'medium',
-        '-c:a', 'aac',
-        '-b:a', '192k',
-        '-y',
-        temp_video
-    ]
-    
+    # Paso 1: Cortar, crop, añadir subtítulos y logo (si existe)
+    if logo_path and os.path.exists(logo_path):
+        cmd1 = [
+            'ffmpeg',
+            '-ss', str(start_sec),
+            '-i', video_path,
+            '-i', logo_path,
+            '-t', str(duration),
+            '-filter_complex',
+            f"[0:v]{crop_filter},scale={resolution}[cropped];"
+            f"[cropped]subtitles={srt_file}:force_style='{subtitle_style}'[subbed];"
+            f"[subbed][1:v]overlay=W-w-20:H-h-20[final]",
+            '-map', '[final]',
+            '-map', '0:a',
+            '-c:v', 'libx264',
+            '-crf', crf,
+            '-preset', 'medium',
+            '-c:a', 'aac',
+            '-b:a', '192k',
+            '-y',
+            temp_video
+        ]
+    else:
+        # Sin logo
+        cmd1 = [
+            'ffmpeg',
+            '-ss', str(start_sec),
+            '-i', video_path,
+            '-t', str(duration),
+            '-filter_complex',
+            f"[0:v]{crop_filter},scale={resolution}[cropped];"
+            f"[cropped]subtitles={srt_file}:force_style='{subtitle_style}'[final]",
+            '-map', '[final]',
+            '-map', '0:a',
+            '-c:v', 'libx264',
+            '-crf', crf,
+            '-preset', 'medium',
+            '-c:a', 'aac',
+            '-b:a', '192k',
+            '-y',
+            temp_video
+        ]
+
     print("   🎬 Generando video base...")
-    subprocess.run(cmd1, check=True, capture_output=True)
+    try:
+        subprocess.run(cmd1, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        print(f"   ❌ Error generando video base: {e}")
+        if e.stderr:
+            print(f"   FFmpeg error: {e.stderr}")
+        raise
     
     # Paso 2: Añadir música de fondo
     if music_path:
@@ -199,23 +231,26 @@ def generate_short(video_path, transcript_path, start_time, end_time, output_pat
     
     print(f"   ✅ Short generado: {output_path}")
 
-def generate_all_shorts(video_path, transcript_path, clips_json_path, config_path="config/settings.json"):
+def generate_all_shorts(video_path, transcript_path, clips_json_path):
     """Genera todos los shorts"""
-    
+
     print(f"📱 Generando shorts...")
-    
-    # Cargar configuración
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = json.load(f)
-    
+
+    # Cargar configuración desde variables de entorno
+    logo_path = os.getenv("LOGO_PATH", "assets/logos/logo.png")
+    quality = os.getenv("VIDEO_QUALITY", "preview")
+    crop_mode = os.getenv("CROP_MODE", "center")
+    output_dir = os.getenv("OUTPUT_SHORTS_DIR", "output-shorts")
+
+    # Verificar que el logo existe
+    if not os.path.exists(logo_path):
+        print(f"⚠️  Warning: Logo no encontrado en {logo_path}")
+        print(f"💡 Los shorts se generarán sin logo")
+        logo_path = None
+
     # Cargar clips sugeridos
     with open(clips_json_path, 'r', encoding='utf-8') as f:
         clips_data = json.load(f)
-    
-    logo_path = config["logo_path"]
-    quality = config["video_quality"]
-    crop_mode = config["crop_mode"]
-    output_dir = "output-shorts"
     
     os.makedirs(output_dir, exist_ok=True)
     
